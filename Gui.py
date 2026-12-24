@@ -1,162 +1,276 @@
-import threading
+import os
+import json
 import time
+import pytz
+import datetime
+import numpy as np
+import sys
+import tkinter as tk
 from DeviceControl import Read_Sensors, TurnPelletStoveOn, initialize_Sensors, GetTrueTemperature
 import Schedule
-import tkinter as tk
-from tkinter import ttk, messagebox
-from datetime import datetime, timedelta
-import json
-import os
-from typing import List, Tuple
 
-class ThermostatGUI:
+def __main__():
+    bus, address, calibration_params, gpio = initialize_Sensors()
 
-    def __init__(self):
-        self.running = False
-        self.refresh_thread = None
+    # create a variable to control the while loop
+    running = True
+    timeTurnedOn: datetime.datetime = None
 
-        # Create main window
-        self.root = tk.Tk()
-        self.root.title("Thermostat Control")
-        self.root.geometry("1200x800")
+    # initialize to 60 minutes ago so it can turn on immediately
+    timeTurnedOff: datetime.datetime = datetime.datetime.now() - datetime.timedelta(minutes=60)
 
-        # Configure style
-        self.style = ttk.Style()
-        self.style.theme_use('clam')
+    root = tk.Tk()
+    root.title("Thermostat")
+    root.geometry("1280x720")
 
-        self.setup_gui()
-        self.start_auto_refresh()
-        
+    temperature_label = tk.Label(
+        root,
+        text="True Temperature: --.- °F",
+        font=("Arial", 24),
+        padx=20,
+        pady=40,
+    )
+    temperature_label.pack(expand=True)
 
-    def setup_gui(self):
-        """Set up the GUI layout."""
-        # Create main frame
-        main_frame = ttk.Frame(self.root, padding="10")
-        main_frame.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+    stove_label = tk.Label(
+        root,
+        text="Pellet Stove: Unknown",
+        font=("Arial", 20),
+        padx=20,
+        pady=10,
+    )
+    stove_label.pack()
 
-        # Configure grid weights
-        self.root.columnconfigure(0, weight=1)
-        self.root.rowconfigure(0, weight=1)
-        main_frame.columnconfigure(1, weight=1)
-        main_frame.rowconfigure(1, weight=1)
+    target_label = tk.Label(
+        root,
+        text="Target Temperature: --.- °F",
+        font=("Arial", 20),
+        padx=20,
+        pady=10,
+    )
+    target_label.pack()
 
-        # Title
-        title_label = ttk.Label(main_frame, text="Thermostat Control Dashboard",
-                               font=('Arial', 16, 'bold'))
-        title_label.grid(row=0, column=0, columnspan=2, pady=(0, 10))
+    time_on_label = tk.Label(
+        root,
+        text="Time since turned on: --.- hours",
+        font=("Arial", 20),
+        padx=20,
+        pady=10,
+    )
+    time_on_label.pack()
 
-        # Left panel - Current data
-        self.setup_current_data_panel(main_frame)
+    time_off_label = tk.Label(
+        root,
+        text="Time since turned off: --.- hours",
+        font=("Arial", 20),
+        padx=20,
+        pady=10,
+    )
+    time_off_label.pack()
 
-    def setup_current_data_panel(self, parent):
-        """Set up the current weather data display panel."""
-        # Current weather frame
-        current_frame = ttk.LabelFrame(parent, text="Current Weather", padding="10")
-        current_frame.grid(row=1, column=0, sticky=(tk.W, tk.E, tk.N, tk.S), padx=(0, 5))
+    def update_status(temperature, target_temperature, stove_state):
+        temperature_label.config(text="True Temperature: {:.1f} °F".format(temperature))
+        if target_temperature is None:
+            target_label.config(text="Target Temperature: --.- °F")
+        else:
+            target_label.config(text="Target Temperature: {:.1f} °F".format(target_temperature))
+        stove_label.config(text="Pellet Stove: {}".format("On" if stove_state else "Off"))
 
-        # Weather data labels
-        self.weather_vars = {}
-        weather_fields = [
-            ("Temperature", "°F"),
-            ("Humidity", "%"),
-            ("Pressure", "hPa"),
-        ]
+    def update_duration_labels():
+        now = datetime.datetime.now()
+        if timeTurnedOn is None:
+            time_on_label.config(text="Time since turned on: --.- hours")
+        else:
+            hours_on = (now - timeTurnedOn).total_seconds() / 3600.0
+            time_on_label.config(text="Time since turned on: {:.1f} hours".format(hours_on))
 
-        for i, (field, unit) in enumerate(weather_fields):
-            # Field label
-            label = ttk.Label(current_frame, text=f"{field}:", font=('Arial', 10, 'bold'))
-            label.grid(row=i, column=0, sticky=tk.W, pady=2)
+        if timeTurnedOff is None:
+            time_off_label.config(text="Time since turned off: --.- hours")
+        else:
+            hours_off = (now - timeTurnedOff).total_seconds() / 3600.0
+            time_off_label.config(text="Time since turned off: {:.1f} hours".format(hours_off))
 
-            # Value variable and label
-            var = tk.StringVar(value="--")
-            self.weather_vars[field.lower().replace(" ", "_")] = var
+    def on_close():
+        nonlocal running
+        running = False
+        try:
+            root.destroy()
+        except tk.TclError:
+            pass
 
-            value_label = ttk.Label(current_frame, textvariable=var, font=('Arial', 10))
-            value_label.grid(row=i, column=1, sticky=tk.W, padx=(10, 0), pady=2)
+    def update_gui():
+        try:
+            root.update()
+            update_duration_labels()
+        except tk.TclError:
+            on_close()
 
-            # Unit label
-            if unit:
-                unit_label = ttk.Label(current_frame, text=unit, font=('Arial', 10))
-                unit_label.grid(row=i, column=2, sticky=tk.W, padx=(5, 0), pady=2)
+    def sleep_with_gui(seconds):
+        end_time = time.monotonic() + seconds
+        while running and time.monotonic() < end_time:
+            update_gui()
+            time.sleep(min(0.1, max(0, end_time - time.monotonic())))
 
-        # Statistics frame
-        stats_frame = ttk.LabelFrame(current_frame, text="Database Statistics", padding="5")
-        stats_frame.grid(row=len(weather_fields), column=0, columnspan=3, sticky=(tk.W, tk.E), pady=(10, 0))
+    root.protocol("WM_DELETE_WINDOW", on_close)
+    update_gui()
 
-        self.stats_vars = {}
-        stats_fields = ["Total Weather Records", "Total Flux Records", "Database Size"]
+    # Check if the file exists before opening it in 'a' mode (append mode)
+    file_exists = os.path.isfile('sensor_readings_bme280.txt')
+    file = open('sensor_readings_bme280.txt', 'a')
 
-        for i, field in enumerate(stats_fields):
-            label = ttk.Label(stats_frame, text=f"{field}:", font=('Arial', 9))
-            label.grid(row=i, column=0, sticky=tk.W, pady=1)
+    # Write the header to the file if the file does not exist
+    if not file_exists:
+        file.write('Time and Date, temperature (ºC), temperature (ºF), humidity (%), pressure (hPa)\n')
 
-            var = tk.StringVar(value="--")
-            self.stats_vars[field.lower().replace(" ", "_")] = var
+    json_log_file = 'thermostat_readings.json'
 
-            value_label = ttk.Label(stats_frame, textvariable=var, font=('Arial', 9))
-            value_label.grid(row=i, column=1, sticky=tk.W, padx=(10, 0), pady=1)
+    def append_json_reading(reading_timestamp, temperature, stove_state):
+        if isinstance(reading_timestamp, datetime.datetime):
+            timestamp = reading_timestamp.isoformat()
+        else:
+            timestamp = str(reading_timestamp)
 
-    def start_auto_refresh(self):
-        """Start the auto-refresh thread."""
-        self.running = True
-        self.refresh_thread = threading.Thread(target=self.auto_refresh_worker, daemon=True)
-        self.refresh_thread.start()
+        if os.path.isfile(json_log_file):
+            with open(json_log_file, 'r') as log_file:
+                readings = json.load(log_file)
+            if not isinstance(readings, list):
+                raise ValueError("{} must contain a JSON list".format(json_log_file))
+        else:
+            readings = []
 
-        # Initial data load
-        self.refresh_data()
+        readings.append({
+            "timestamp": timestamp,
+            "trueTemperature": float(temperature),
+            "pelletStoveState": bool(stove_state),
+        })
 
-    def auto_refresh_worker(self):
-        """Worker thread for auto-refresh."""
-        while self.running:
-            time.sleep(30)  # Refresh every 30 seconds
-            if self.running and self.auto_refresh_var.get():
-                try:
-                    # Only auto-refresh if not using custom range
-                    # Custom ranges should be manually refreshed
-                    if not self.use_custom_range:
-                        # Schedule refresh in main thread
-                        self.root.after(0, self.refresh_data)
-                    else:
-                        # Just update current weather data, not charts
-                        self.root.after(0, self.update_current_weather)
-                        self.root.after(0, self.update_statistics)
-                except:
-                    break
+        temporary_file = json_log_file + '.tmp'
+        with open(temporary_file, 'w') as log_file:
+            json.dump(readings, log_file, indent=2)
+        os.replace(temporary_file, json_log_file)
+    
+    lastTemps = np.ndarray(10)
+    trueTemperature = 0
+    pellletStoveState = False
 
-    def on_closing(self):
-        """Handle window closing."""
-        self.running = False
-        if self.refresh_thread:
-            self.refresh_thread.join(timeout=1)
-        self.root.destroy()
+    currentSchedule = Schedule.Schedule()
 
-    def refresh_data(self):
-        """Refresh all data in the GUI."""
-        
+    # take initial readings to fill the lastTemps array
+    for i in range(10):
+        temperature_celsius, humidity, pressure, timestamp_tz, temperature_fahrenheit = Read_Sensors(bus, address, calibration_params)
+        lastTemps, trueTemperature = GetTrueTemperature(temperature_fahrenheit, lastTemps)
+        update_status(trueTemperature, None, pellletStoveState)
+        sleep_with_gui(2)
+        if not running:
+            file.close()
+            return
 
-    def run(self):
-        """Run the GUI application."""
-        self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
-        self.root.mainloop()
+    # initially turn off pellet stove
+    pellletStoveState = TurnPelletStoveOn(gpio, False)
 
+    # set up a simple schedule with the same schedule every day
+    for day in range(7):
+        currentSchedule.add_schedule(day, datetime.time(0, 0), datetime.time(4, 0), 61.0) 
+        currentSchedule.add_schedule(day, datetime.time(4, 0), datetime.time(11, 0), 69.0)
+        currentSchedule.add_schedule(day, datetime.time(11, 0), datetime.time(16, 0), 68.0) 
+        currentSchedule.add_schedule(day, datetime.time(16, 0), datetime.time(18, 0), 70.0)
+        currentSchedule.add_schedule(day, datetime.time(18, 0), datetime.time(23, 59), 61.0)
 
-def main():
-    """Main function."""
-    import argparse
+    targetTemp = currentSchedule.get_target_temperature(datetime.datetime.now())
+    update_status(trueTemperature, targetTemp, pellletStoveState)
+    
+    # loop forever
+    while running:
+        try:
+            temperature_celsius, humidity, pressure, timestamp_tz, temperature_fahrenheit = Read_Sensors(bus, address, calibration_params)
+            
+            lastTemps, trueTemperature = GetTrueTemperature(temperature_fahrenheit, lastTemps)
 
-    parser = argparse.ArgumentParser(description="Weather Station Tkinter GUI")
-    parser.add_argument("--db", default="weather_data.db",
-                        help="Database file path (default: weather_data.db)")
+            currentTime = datetime.datetime.now()
 
-    args = parser.parse_args()
+            targetTemp = currentSchedule.get_target_temperature(currentTime)
+            update_status(trueTemperature, targetTemp, pellletStoveState)
+            update_gui()
 
-    try:
-        app = WeatherGUI(args.db)
-        app.run()
-    except Exception as e:
-        messagebox.showerror("Error", f"Failed to start GUI: {e}")
-        print(f"Error: {e}")
+            if timeTurnedOff is not None:
+                timeSinceOff = (datetime.datetime.now() - timeTurnedOff).total_seconds()
+            else:
+                timeSinceOff = None
 
+            if timeTurnedOn is not None:
+                timeSinceOn = (datetime.datetime.now() - timeTurnedOn).total_seconds()
+            else:
+                timeSinceOn = None
+
+            # within the target range, do nothing
+            if targetTemp - 2 <= trueTemperature <= targetTemp + 2:
+                pass
+
+            # above target temp, turn off pellet stove
+            elif trueTemperature > targetTemp + 2 and pellletStoveState == True:
+                if timeSinceOn is None or timeSinceOn >= 90*60:  # 90 minute delay after turning on
+                    timeTurnedOff = datetime.datetime.now()
+                    pellletStoveState = TurnPelletStoveOn(gpio, False)
+                    update_status(trueTemperature, targetTemp, pellletStoveState)
+            
+            # below target temp, turn on pellet stove
+            elif trueTemperature < targetTemp - 2 and pellletStoveState == False:
+                if timeSinceOff is None or timeSinceOff >= 60*60:  # 60 minute delay after turning off
+                    timeTurnedOn = datetime.datetime.now()
+                    pellletStoveState = TurnPelletStoveOn(gpio, True)
+                    update_status(trueTemperature, targetTemp, pellletStoveState)
+
+            # if trueTemperature < targetTemp - 2:
+            #     if pellletStoveState == False:
+            #         if timeSinceOff is None or timeSinceOff >= 60*60:  # 60 minute delay after turning off
+            #             timeTurnedOn = datetime.datetime.now()
+            #             pellletStoveState = TurnPelletStoveOn(gpio, True)
+                
+            # elif trueTemperature > targetTemp + 2:
+            #     if pellletStoveState == True:
+            #         if timeSinceOn is None or timeSinceOn >= 90*60:  # 90 minute delay after turning on
+            #             timeTurnedOff = datetime.datetime.now()
+            #             pellletStoveState = TurnPelletStoveOn(gpio, False)
+            
+            # Print the readings
+            print(timestamp_tz.strftime('%H:%M:%S %d/%m/%Y') + " Temp={0:0.1f}ºC, Temp={1:0.1f}ºF, Humidity={2:0.1f}%, Pressure={3:0.2f}hPa".format(temperature_celsius, temperature_fahrenheit, humidity, pressure))
+            print("Target Temperature: {:.1f}ºF".format(targetTemp))
+            print("True Temperature (smoothed): {:.1f}ºF".format(trueTemperature))
+            print('Pellet Stove State = ' + str(pellletStoveState))
+            if timeSinceOn is not None:
+                print("Time since turned on: " + str(timeSinceOn / 60.0) + " minutes")
+            if timeSinceOff is not None:
+                print("Time since turned off: " + str(timeSinceOff / 60.0) + " minutes")
+
+            append_json_reading(timestamp_tz, trueTemperature, pellletStoveState)
+
+            if __debug__:
+                # Save time, date, temperature, humidity, and pressure in .txt file
+                file.write(timestamp_tz.strftime('%H:%M:%S %d/%m/%Y') + ', {:.2f}, {:.2f}, {:.2f}, {:.2f}\n'.format(temperature_celsius, temperature_fahrenheit, humidity, pressure))
+                timeTurnedOn = datetime.datetime.now()
+                pellletStoveState = TurnPelletStoveOn(gpio, True)
+                update_status(trueTemperature, targetTemp, pellletStoveState)
+                append_json_reading(datetime.datetime.now(), trueTemperature, pellletStoveState)
+                sleep_with_gui(3)
+                timeTurnedOff = datetime.datetime.now()
+                pellletStoveState = TurnPelletStoveOn(gpio, False)
+                update_status(trueTemperature, targetTemp, pellletStoveState)
+                append_json_reading(datetime.datetime.now(), trueTemperature, pellletStoveState)
+                sleep_with_gui(3)
+            else:
+                sleep_with_gui(60)  # wait for 1 minute before next reading
+
+        except KeyboardInterrupt:
+            print('Program stopped')
+            running = False
+            file.close()
+        except Exception as e:
+            print('An unexpected error occurred:', str(e))
+            running = False
+            file.close()
+
+    if not file.closed:
+        file.close()
 
 if __name__ == "__main__":
-    main()
+    __main__()

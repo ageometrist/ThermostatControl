@@ -1,0 +1,8 @@
+__pycache__/DeviceControl.cpython-314.pyc
+__pycache__/Gui.cpython-314.pyc
+__pycache__/Schedule.cpython-314.pyc
+.venv/
+thermostat_readings.json
+thermostat_readings.json.tmp
+sensor_readings_bme280.txt
+sensor_readings_bme280.txt
