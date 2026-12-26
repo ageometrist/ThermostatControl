@@ -24,7 +24,8 @@ def __main__():
     # Create the main window and divide it into left and right frames.
     root = tk.Tk()
     root.title("Thermostat")
-    root.geometry("1280x720")
+    root.overrideredirect(True)
+    root.attributes("-fullscreen", True)
     root.configure(bg="black")
     root.grid_rowconfigure(0, weight=1)
     root.grid_columnconfigure(0, weight=1)
@@ -68,7 +69,7 @@ def __main__():
     stove_label = tk.Label(
         right_content,
         text="Unknown",
-        font=("Arial", 100),
+        font=("Arial", 80),
         bg="red",
         fg="white",
         padx=20,
@@ -99,7 +100,7 @@ def __main__():
     time_on_title_label = tk.Label(
         right_content,
         text="Time since on",
-        font=("Arial", 32),
+        font=("Arial", 26),
         bg="black",
         fg="white",
         padx=20,
@@ -119,7 +120,7 @@ def __main__():
     time_off_title_label = tk.Label(
         right_content,
         text="Time since off",
-        font=("Arial", 32),
+        font=("Arial", 26),
         bg="black",
         fg="white",
         padx=20,
@@ -214,6 +215,8 @@ def __main__():
             root.destroy()
         except tk.TclError:
             pass
+
+    root.bind("<Escape>", lambda event: on_close())
 
     # Process pending Tkinter events and refresh elapsed-time labels.
     def update_gui():
