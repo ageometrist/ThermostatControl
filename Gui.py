@@ -25,7 +25,12 @@ def __main__():
     root = tk.Tk()
     root.title("Thermostat")
     root.overrideredirect(True)
+    root.update_idletasks()
+    screen_width = root.winfo_screenwidth()
+    screen_height = root.winfo_screenheight()
+    root.geometry("{}x{}+0+0".format(screen_width, screen_height))
     root.attributes("-fullscreen", True)
+    root.after_idle(lambda: root.geometry("{}x{}+0+0".format(screen_width, screen_height)))
     root.configure(bg="black")
     root.grid_rowconfigure(0, weight=1)
     root.grid_columnconfigure(0, weight=1)
@@ -34,6 +39,7 @@ def __main__():
     left_frame = tk.Frame(root, bg="black")
     left_frame.grid(row=0, column=0, sticky="nsew")
     left_frame.grid_rowconfigure(0, weight=1)
+    left_frame.grid_rowconfigure(1, weight=0)
     left_frame.grid_columnconfigure(0, weight=1)
     right_frame = tk.Frame(root, bg="black")
     right_frame.grid(row=0, column=1, sticky="nsew")
@@ -143,22 +149,34 @@ def __main__():
         font=("Arial", 48),
         bg="green",
         fg="black",
-        activebackground="green",
-        activeforeground="black",
+        activebackground="black",
+        activeforeground="white",
         padx=20,
         pady=10,
     )
 
+    close_button = tk.Button(
+        left_frame,
+        text="Close",
+        font=("Arial", 16),
+        bg="black",
+        fg="white",
+        activebackground="black",
+        activeforeground="white",
+        padx=20,
+        pady=5,
+    )
+
     # Pack the left and right content groups into their frames.
-    current_title_label.pack()
-    temperature_label.pack()
-    target_title_label.pack()
-    target_label.pack()
-    stove_label.pack(pady=20)
-    time_on_title_label.pack()
-    time_on_label.pack()
-    time_off_title_label.pack()
-    time_off_label.pack()
+    current_title_label.pack(pady=10)
+    temperature_label.pack(pady=10)
+    target_title_label.pack(pady=10)
+    target_label.pack(pady=10)
+    stove_label.pack(pady=10)
+    time_on_title_label.pack(pady=10)
+    time_on_label.pack(pady=10)
+    time_off_title_label.pack(pady=10)
+    time_off_label.pack(pady=10)
 
     # Toggle thermostat control on/off; pausing also turns the stove off.
     def toggle_running():
@@ -174,7 +192,7 @@ def __main__():
         if not running:
             pellletStoveState = TurnPelletStoveOn(gpio, False)
             timeTurnedOff = datetime.datetime.now()
-            stove_label.config(text="Off", bg="red")
+            stove_label.config(text="Off", bg="red", fg="black")
 
     running_button.config(command=toggle_running)
     running_button.pack(pady=10)
@@ -188,7 +206,8 @@ def __main__():
             target_label.config(text="{:.1f} °F".format(target_temperature))
         stove_label.config(
             text="{}".format("On" if stove_state else "Off"),
-            bg="green" if stove_state else "red",
+            bg="black" if stove_state else "red",
+            fg="white" if stove_state else "black",
         )
 
     # Refresh elapsed time since the stove was turned on or off.
@@ -216,6 +235,8 @@ def __main__():
         except tk.TclError:
             pass
 
+    close_button.config(command=on_close)
+    close_button.grid(row=1, column=0, pady=(5, 20))
     root.bind("<Escape>", lambda event: on_close())
 
     # Process pending Tkinter events and refresh elapsed-time labels.
