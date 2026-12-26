@@ -10,94 +10,212 @@ from DeviceControl import Read_Sensors, TurnPelletStoveOn, initialize_Sensors, G
 import Schedule
 
 def __main__():
+    # Initialize hardware and application state.
     bus, address, calibration_params, gpio = initialize_Sensors()
 
     # create a variable to control the while loop
     running = True
+    window_open = True
     timeTurnedOn: datetime.datetime = None
 
     # initialize to 60 minutes ago so it can turn on immediately
     timeTurnedOff: datetime.datetime = datetime.datetime.now() - datetime.timedelta(minutes=60)
 
+    # Create the main window and divide it into left and right frames.
     root = tk.Tk()
     root.title("Thermostat")
     root.geometry("1280x720")
+    root.configure(bg="black")
+    root.grid_rowconfigure(0, weight=1)
+    root.grid_columnconfigure(0, weight=1)
+    root.grid_columnconfigure(1, weight=1)
+
+    left_frame = tk.Frame(root, bg="black")
+    left_frame.grid(row=0, column=0, sticky="nsew")
+    left_frame.grid_rowconfigure(0, weight=1)
+    left_frame.grid_columnconfigure(0, weight=1)
+    right_frame = tk.Frame(root, bg="black")
+    right_frame.grid(row=0, column=1, sticky="nsew")
+    right_frame.grid_rowconfigure(0, weight=1)
+    right_frame.grid_columnconfigure(0, weight=1)
+
+    left_content = tk.Frame(left_frame, bg="black")
+    left_content.grid(row=0, column=0)
+    right_content = tk.Frame(right_frame, bg="black")
+    right_content.grid(row=0, column=0)
+
+    # Left frame: display the current temperature and target temperature.
+    current_title_label = tk.Label(
+        left_content,
+        text="Current",
+        font=("Arial", 32),
+        bg="black",
+        fg="white",
+        padx=20,
+        pady=20,
+    )
 
     temperature_label = tk.Label(
-        root,
-        text="True Temperature: --.- °F",
-        font=("Arial", 24),
+        left_content,
+        text="--.- °F",
+        font=("Arial", 100),
+        bg="black",
+        fg="white",
         padx=20,
-        pady=40,
+        pady=20,
     )
-    temperature_label.pack(expand=True)
 
     stove_label = tk.Label(
-        root,
-        text="Pellet Stove: Unknown",
-        font=("Arial", 20),
+        right_content,
+        text="Unknown",
+        font=("Arial", 100),
+        bg="red",
+        fg="white",
         padx=20,
         pady=10,
     )
-    stove_label.pack()
+
+    target_title_label = tk.Label(
+        left_content,
+        text="Target",
+        font=("Arial", 32),
+        bg="black",
+        fg="white",
+        padx=20,
+        pady=10,
+    )
 
     target_label = tk.Label(
-        root,
-        text="Target Temperature: --.- °F",
-        font=("Arial", 20),
+        left_content,
+        text="--.- °F",
+        font=("Arial", 100),
+        bg="black",
+        fg="white",
         padx=20,
         pady=10,
     )
-    target_label.pack()
+
+    # Right frame: display stove state, elapsed timers, and running control.
+    time_on_title_label = tk.Label(
+        right_content,
+        text="Time since on",
+        font=("Arial", 32),
+        bg="black",
+        fg="white",
+        padx=20,
+        pady=5,
+    )
 
     time_on_label = tk.Label(
-        root,
-        text="Time since turned on: --.- hours",
-        font=("Arial", 20),
+        right_content,
+        text="--.- hours",
+        font=("Arial", 48),
+        bg="black",
+        fg="white",
         padx=20,
-        pady=10,
+        pady=5,
     )
-    time_on_label.pack()
+
+    time_off_title_label = tk.Label(
+        right_content,
+        text="Time since off",
+        font=("Arial", 32),
+        bg="black",
+        fg="white",
+        padx=20,
+        pady=5,
+    )
 
     time_off_label = tk.Label(
-        root,
-        text="Time since turned off: --.- hours",
-        font=("Arial", 20),
+        right_content,
+        text="--.- hours",
+        font=("Arial", 48),
+        bg="black",
+        fg="white",
+        padx=20,
+        pady=5,
+    )
+
+    running_button = tk.Button(
+        right_content,
+        text="Running: On",
+        font=("Arial", 48),
+        bg="green",
+        fg="black",
+        activebackground="green",
+        activeforeground="black",
         padx=20,
         pady=10,
     )
+
+    # Pack the left and right content groups into their frames.
+    current_title_label.pack()
+    temperature_label.pack()
+    target_title_label.pack()
+    target_label.pack()
+    stove_label.pack(pady=20)
+    time_on_title_label.pack()
+    time_on_label.pack()
+    time_off_title_label.pack()
     time_off_label.pack()
 
-    def update_status(temperature, target_temperature, stove_state):
-        temperature_label.config(text="True Temperature: {:.1f} °F".format(temperature))
-        if target_temperature is None:
-            target_label.config(text="Target Temperature: --.- °F")
-        else:
-            target_label.config(text="Target Temperature: {:.1f} °F".format(target_temperature))
-        stove_label.config(text="Pellet Stove: {}".format("On" if stove_state else "Off"))
+    # Toggle thermostat control on/off; pausing also turns the stove off.
+    def toggle_running():
+        nonlocal running, pellletStoveState, timeTurnedOff
+        running = not running
+        running_button.config(
+            text="Running: {}".format("On" if running else "Off"),
+            bg="green" if running else "red",
+            activebackground="green" if running else "red",
+            fg="black",
+            activeforeground="black",
+        )
+        if not running:
+            pellletStoveState = TurnPelletStoveOn(gpio, False)
+            timeTurnedOff = datetime.datetime.now()
+            stove_label.config(text="Off", bg="red")
 
+    running_button.config(command=toggle_running)
+    running_button.pack(pady=10)
+
+    # Refresh temperature and stove-state labels.
+    def update_status(temperature, target_temperature, stove_state):
+        temperature_label.config(text="{:.1f} °F".format(temperature))
+        if target_temperature is None:
+            target_label.config(text="--.- °F")
+        else:
+            target_label.config(text="{:.1f} °F".format(target_temperature))
+        stove_label.config(
+            text="{}".format("On" if stove_state else "Off"),
+            bg="green" if stove_state else "red",
+        )
+
+    # Refresh elapsed time since the stove was turned on or off.
     def update_duration_labels():
         now = datetime.datetime.now()
         if timeTurnedOn is None:
-            time_on_label.config(text="Time since turned on: --.- hours")
+            time_on_label.config(text="--.- hours")
         else:
             hours_on = (now - timeTurnedOn).total_seconds() / 3600.0
-            time_on_label.config(text="Time since turned on: {:.1f} hours".format(hours_on))
+            time_on_label.config(text="{:.1f} hours".format(hours_on))
 
         if timeTurnedOff is None:
-            time_off_label.config(text="Time since turned off: --.- hours")
+            time_off_label.config(text="--.- hours")
         else:
             hours_off = (now - timeTurnedOff).total_seconds() / 3600.0
-            time_off_label.config(text="Time since turned off: {:.1f} hours".format(hours_off))
+            time_off_label.config(text="{:.1f} hours".format(hours_off))
 
+    # Handle window shutdown and keep the GUI loop stopped.
     def on_close():
-        nonlocal running
+        nonlocal running, window_open
         running = False
+        window_open = False
         try:
             root.destroy()
         except tk.TclError:
             pass
 
+    # Process pending Tkinter events and refresh elapsed-time labels.
     def update_gui():
         try:
             root.update()
@@ -105,15 +223,17 @@ def __main__():
         except tk.TclError:
             on_close()
 
+    # Sleep without freezing the GUI or its window/button updates.
     def sleep_with_gui(seconds):
         end_time = time.monotonic() + seconds
-        while running and time.monotonic() < end_time:
+        while window_open and time.monotonic() < end_time:
             update_gui()
             time.sleep(min(0.1, max(0, end_time - time.monotonic())))
 
     root.protocol("WM_DELETE_WINDOW", on_close)
     update_gui()
 
+    # Open the text log and JSON log configuration used by the application.
     # Check if the file exists before opening it in 'a' mode (append mode)
     file_exists = os.path.isfile('sensor_readings_bme280.txt')
     file = open('sensor_readings_bme280.txt', 'a')
@@ -124,6 +244,7 @@ def __main__():
 
     json_log_file = 'thermostat_readings.json'
 
+    # Append one timestamped temperature/state record to the JSON log atomically.
     def append_json_reading(reading_timestamp, temperature, stove_state):
         if isinstance(reading_timestamp, datetime.datetime):
             timestamp = reading_timestamp.isoformat()
@@ -149,19 +270,21 @@ def __main__():
             json.dump(readings, log_file, indent=2)
         os.replace(temporary_file, json_log_file)
     
+    # Initialize sensor smoothing and thermostat state.
     lastTemps = np.ndarray(10)
     trueTemperature = 0
     pellletStoveState = False
 
     currentSchedule = Schedule.Schedule()
 
+    # Collect startup readings to initialize the temperature smoothing array.
     # take initial readings to fill the lastTemps array
     for i in range(10):
         temperature_celsius, humidity, pressure, timestamp_tz, temperature_fahrenheit = Read_Sensors(bus, address, calibration_params)
         lastTemps, trueTemperature = GetTrueTemperature(temperature_fahrenheit, lastTemps)
         update_status(trueTemperature, None, pellletStoveState)
         sleep_with_gui(2)
-        if not running:
+        if not window_open:
             file.close()
             return
 
@@ -179,9 +302,10 @@ def __main__():
     targetTemp = currentSchedule.get_target_temperature(datetime.datetime.now())
     update_status(trueTemperature, targetTemp, pellletStoveState)
     
-    # loop forever
-    while running:
+    # Main sensor/control loop.
+    while window_open:
         try:
+            # Read sensors and smooth the temperature reading.
             temperature_celsius, humidity, pressure, timestamp_tz, temperature_fahrenheit = Read_Sensors(bus, address, calibration_params)
             
             lastTemps, trueTemperature = GetTrueTemperature(temperature_fahrenheit, lastTemps)
@@ -192,6 +316,17 @@ def __main__():
             update_status(trueTemperature, targetTemp, pellletStoveState)
             update_gui()
 
+            # Paused mode continues temperature updates but keeps the stove off.
+            if not running:
+                if pellletStoveState:
+                    timeTurnedOff = datetime.datetime.now()
+                pellletStoveState = TurnPelletStoveOn(gpio, False)
+                update_status(trueTemperature, targetTemp, pellletStoveState)
+                append_json_reading(timestamp_tz, trueTemperature, pellletStoveState)
+                sleep_with_gui(60)
+                continue
+
+            # Calculate elapsed run times used by stove hysteresis delays.
             if timeTurnedOff is not None:
                 timeSinceOff = (datetime.datetime.now() - timeTurnedOff).total_seconds()
             else:
@@ -202,6 +337,7 @@ def __main__():
             else:
                 timeSinceOn = None
 
+            # Apply thermostat thresholds and minimum on/off delays.
             # within the target range, do nothing
             if targetTemp - 2 <= trueTemperature <= targetTemp + 2:
                 pass
@@ -232,7 +368,7 @@ def __main__():
             #             timeTurnedOff = datetime.datetime.now()
             #             pellletStoveState = TurnPelletStoveOn(gpio, False)
             
-            # Print the readings
+            # Print readings and persist the timestamped JSON record.
             print(timestamp_tz.strftime('%H:%M:%S %d/%m/%Y') + " Temp={0:0.1f}ºC, Temp={1:0.1f}ºF, Humidity={2:0.1f}%, Pressure={3:0.2f}hPa".format(temperature_celsius, temperature_fahrenheit, humidity, pressure))
             print("Target Temperature: {:.1f}ºF".format(targetTemp))
             print("True Temperature (smoothed): {:.1f}ºF".format(trueTemperature))
@@ -260,13 +396,14 @@ def __main__():
             else:
                 sleep_with_gui(60)  # wait for 1 minute before next reading
 
+        # Stop cleanly on interrupt or report unexpected loop failures.
         except KeyboardInterrupt:
             print('Program stopped')
-            running = False
+            window_open = False
             file.close()
         except Exception as e:
             print('An unexpected error occurred:', str(e))
-            running = False
+            window_open = False
             file.close()
 
     if not file.closed:
