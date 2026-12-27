@@ -103,7 +103,7 @@ def __main__():
     temperature_label = tk.Label(
         left_content,
         text="--.-",
-        font=("Arial", 100),
+        font=("Arial", 8),
         bg="black",
         fg="white",
         padx=20,
@@ -133,7 +133,7 @@ def __main__():
     target_label = tk.Label(
         left_content,
         text="--.-",
-        font=("Arial", 100),
+        font=("Arial", 8),
         bg="black",
         fg="white",
         padx=20,
