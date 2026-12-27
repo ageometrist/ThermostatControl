@@ -374,11 +374,11 @@ def __main__():
 
     # Refresh temperature and stove-state labels.
     def update_status(temperature, target_temperature, stove_state):
-        temperature_label.config(text="{:.1f}".format(temperature))
+        temperature_label.config(text="{:.1f}".format(round(float(temperature), 1)))
         if target_temperature is None:
             target_label.config(text="--.-")
         else:
-            target_label.config(text="{:.1f}".format(target_temperature))
+            target_label.config(text="{:.1f}".format(round(float(target_temperature), 1)))
         stove_label.config(
             text="{}".format("On" if stove_state else "Off"),
             bg="black" if stove_state else "red",
