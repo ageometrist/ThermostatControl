@@ -103,7 +103,7 @@ def __main__():
     temperature_label = tk.Label(
         left_content,
         text="--.-",
-        font=("Arial", 8),
+        font=("Arial", 100),
         bg="black",
         fg="white",
         padx=20,
@@ -133,7 +133,7 @@ def __main__():
     target_label = tk.Label(
         left_content,
         text="--.-",
-        font=("Arial", 8),
+        font=("Arial", 100),
         bg="black",
         fg="white",
         padx=20,
@@ -374,11 +374,14 @@ def __main__():
 
     # Refresh temperature and stove-state labels.
     def update_status(temperature, target_temperature, stove_state):
-        temperature_label.config(text="{:.1f}".format(round(float(temperature), 1)))
+        def fixed_one_decimal(value):
+            return "{:.1f}".format(float(value))
+
+        temperature_label.config(text=fixed_one_decimal(temperature))
         if target_temperature is None:
             target_label.config(text="--.-")
         else:
-            target_label.config(text="{:.1f}".format(round(float(target_temperature), 1)))
+            target_label.config(text=fixed_one_decimal(target_temperature))
         stove_label.config(
             text="{}".format("On" if stove_state else "Off"),
             bg="black" if stove_state else "red",
@@ -470,7 +473,7 @@ def __main__():
         os.replace(temporary_file, json_log_file)
     
     # Initialize sensor smoothing and thermostat state.
-    lastTemps = np.ndarray(10)
+    lastTemps = np.full(10, np.nan)
     trueTemperature = 0
     pellletStoveState = False
 
