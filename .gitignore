@@ -6,3 +6,7 @@ thermostat_readings.json
 thermostat_readings.json.tmp
 sensor_readings_bme280.txt
 sensor_readings_bme280.txt
+pellet_hopper_timer.json
+pellet_hopper_timer.json.tmp
+pellet_clean_timer.json
+pellet_clean_timer.json.tmp

@@ -6,6 +6,7 @@ import datetime
 import numpy as np
 import sys
 import tkinter as tk
+from tkinter import ttk
 from DeviceControl import Read_Sensors, TurnPelletStoveOn, initialize_Sensors, GetTrueTemperature
 import Schedule
 
@@ -20,6 +21,43 @@ def __main__():
 
     # initialize to 60 minutes ago so it can turn on immediately
     timeTurnedOff: datetime.datetime = datetime.datetime.now() - datetime.timedelta(minutes=60)
+    hopper_timer_file = 'pellet_hopper_timer.json'
+    clean_timer_file = 'pellet_clean_timer.json'
+    clean_capacity_seconds = 100 * 60 * 60
+    if __debug__:
+        hopper_capacity_seconds = 1 * 60  # 5 minutes for testing
+    else:
+        hopper_capacity_seconds = 22 * 60 * 60
+
+    if os.path.isfile(hopper_timer_file):
+        try:
+            with open(hopper_timer_file, 'r') as timer_file:
+                hopper_on_seconds = max(0.0, float(json.load(timer_file).get('on_seconds', 0)))
+        except (json.JSONDecodeError, OSError, AttributeError, ValueError, TypeError):
+            hopper_on_seconds = 0.0
+    else:
+        hopper_on_seconds = 0.0
+
+    if os.path.isfile(clean_timer_file):
+        try:
+            with open(clean_timer_file, 'r') as timer_file:
+                clean_on_seconds = max(0.0, float(json.load(timer_file).get('on_seconds', 0)))
+        except (json.JSONDecodeError, OSError, AttributeError, ValueError, TypeError):
+            clean_on_seconds = 0.0
+    else:
+        clean_on_seconds = 0.0
+
+    def save_hopper_timer():
+        temporary_file = hopper_timer_file + '.tmp'
+        with open(temporary_file, 'w') as timer_file:
+            json.dump({'on_seconds': hopper_on_seconds}, timer_file)
+        os.replace(temporary_file, hopper_timer_file)
+
+    def save_clean_timer():
+        temporary_file = clean_timer_file + '.tmp'
+        with open(temporary_file, 'w') as timer_file:
+            json.dump({'on_seconds': clean_on_seconds}, timer_file)
+        os.replace(temporary_file, clean_timer_file)
 
     # Create the main window and divide it into left and right frames.
     root = tk.Tk()
@@ -64,7 +102,7 @@ def __main__():
 
     temperature_label = tk.Label(
         left_content,
-        text="--.- °F",
+        text="--.-",
         font=("Arial", 100),
         bg="black",
         fg="white",
@@ -73,7 +111,7 @@ def __main__():
     )
 
     stove_label = tk.Label(
-        right_content,
+        left_content,
         text="Unknown",
         font=("Arial", 80),
         bg="red",
@@ -94,7 +132,7 @@ def __main__():
 
     target_label = tk.Label(
         left_content,
-        text="--.- °F",
+        text="--.-",
         font=("Arial", 100),
         bg="black",
         fg="white",
@@ -102,9 +140,92 @@ def __main__():
         pady=10,
     )
 
-    # Right frame: display stove state, elapsed timers, and running control.
-    time_on_title_label = tk.Label(
+    hopper_title_label = tk.Label(
         right_content,
+        text="Pellet Hopper Remaining",
+        font=("Arial", 26),
+        bg="black",
+        fg="white",
+        padx=20,
+        pady=5,
+    )
+
+    hopper_progress = ttk.Progressbar(
+        right_content,
+        orient="horizontal",
+        length=400,
+        maximum=100,
+        mode="determinate",
+    )
+
+    hopper_status_label = tk.Label(
+        right_content,
+        text="100%",
+        font=("Arial", 32),
+        bg="black",
+        fg="white",
+        padx=20,
+        pady=5,
+    )
+
+    hopper_reset_button = tk.Button(
+        right_content,
+        text="Hopper Refilled - Reset",
+        font=("Arial", 24),
+        bg="black",
+        fg="white",
+        activebackground="black",
+        activeforeground="white",
+        padx=20,
+        pady=5,
+    )
+
+    clean_title_label = tk.Label(
+        right_content,
+        text="Time Until Stove Cleaning",
+        font=("Arial", 26),
+        bg="black",
+        fg="white",
+        padx=20,
+        pady=5,
+    )
+
+    clean_progress = ttk.Progressbar(
+        right_content,
+        orient="horizontal",
+        length=400,
+        maximum=100,
+        mode="determinate",
+    )
+
+    clean_status_label = tk.Label(
+        right_content,
+        text="100%",
+        font=("Arial", 32),
+        bg="black",
+        fg="white",
+        padx=20,
+        pady=5,
+    )
+
+    clean_reset_button = tk.Button(
+        right_content,
+        text="Stove Cleaned - Reset",
+        font=("Arial", 24),
+        bg="black",
+        fg="white",
+        activebackground="black",
+        activeforeground="white",
+        padx=20,
+        pady=5,
+    )
+
+    # Right frame: display stove state, elapsed timers, and running control.
+    timer_titles_frame = tk.Frame(right_content, bg="black")
+    timer_values_frame = tk.Frame(right_content, bg="black")
+
+    time_on_title_label = tk.Label(
+        timer_titles_frame,
         text="Time since on",
         font=("Arial", 26),
         bg="black",
@@ -114,9 +235,9 @@ def __main__():
     )
 
     time_on_label = tk.Label(
-        right_content,
+        timer_values_frame,
         text="--.- hours",
-        font=("Arial", 48),
+        font=("Arial", 26),
         bg="black",
         fg="white",
         padx=20,
@@ -124,7 +245,7 @@ def __main__():
     )
 
     time_off_title_label = tk.Label(
-        right_content,
+        timer_titles_frame,
         text="Time since off",
         font=("Arial", 26),
         bg="black",
@@ -134,9 +255,9 @@ def __main__():
     )
 
     time_off_label = tk.Label(
-        right_content,
+        timer_values_frame,
         text="--.- hours",
-        font=("Arial", 48),
+        font=("Arial", 26),
         bg="black",
         fg="white",
         padx=20,
@@ -173,10 +294,20 @@ def __main__():
     target_title_label.pack(pady=10)
     target_label.pack(pady=10)
     stove_label.pack(pady=10)
-    time_on_title_label.pack(pady=10)
-    time_on_label.pack(pady=10)
-    time_off_title_label.pack(pady=10)
-    time_off_label.pack(pady=10)
+    timer_titles_frame.pack(pady=(10, 0))
+    time_on_title_label.pack(side="left", padx=15)
+    time_off_title_label.pack(side="left", padx=15)
+    timer_values_frame.pack(pady=(0, 10))
+    time_on_label.pack(side="left", padx=15)
+    time_off_label.pack(side="left", padx=15)
+    hopper_title_label.pack(pady=(10, 5))
+    hopper_progress.pack(pady=5)
+    hopper_status_label.pack(pady=5)
+    hopper_reset_button.pack(pady=5)
+    clean_title_label.pack(pady=(10, 5))
+    clean_progress.pack(pady=5)
+    clean_status_label.pack(pady=5)
+    clean_reset_button.pack(pady=5)
 
     # Toggle thermostat control on/off; pausing also turns the stove off.
     def toggle_running():
@@ -197,13 +328,57 @@ def __main__():
     running_button.config(command=toggle_running)
     running_button.pack(pady=10)
 
+    def update_hopper_progress():
+        remaining_fraction = 1.0 - (hopper_on_seconds / hopper_capacity_seconds)
+        remaining_percent = max(0.0, min(100.0, remaining_fraction * 100.0))
+        hopper_progress['value'] = remaining_percent
+        hopper_status_label.config(
+            text="{:.0f}%".format(remaining_percent),
+            fg="red" if remaining_percent == 0 else "white",
+        )
+
+    def update_clean_progress():
+        remaining_fraction = 1.0 - (clean_on_seconds / clean_capacity_seconds)
+        remaining_percent = max(0.0, min(100.0, remaining_fraction * 100.0))
+        clean_progress['value'] = remaining_percent
+        clean_status_label.config(
+            text="{:.0f}%".format(remaining_percent),
+            fg="red" if remaining_percent == 0 else "white",
+        )
+
+    def add_hopper_on_time(seconds):
+        nonlocal hopper_on_seconds, clean_on_seconds
+        hopper_on_seconds = min(hopper_capacity_seconds, hopper_on_seconds + seconds)
+        clean_on_seconds = min(clean_capacity_seconds, clean_on_seconds + seconds)
+        save_hopper_timer()
+        save_clean_timer()
+        update_hopper_progress()
+        update_clean_progress()
+
+    def reset_hopper_timer():
+        nonlocal hopper_on_seconds
+        hopper_on_seconds = 0.0
+        save_hopper_timer()
+        update_hopper_progress()
+
+    def reset_clean_timer():
+        nonlocal clean_on_seconds
+        clean_on_seconds = 0.0
+        save_clean_timer()
+        update_clean_progress()
+
+    hopper_reset_button.config(command=reset_hopper_timer)
+    clean_reset_button.config(command=reset_clean_timer)
+    update_hopper_progress()
+    update_clean_progress()
+
     # Refresh temperature and stove-state labels.
     def update_status(temperature, target_temperature, stove_state):
-        temperature_label.config(text="{:.1f} °F".format(temperature))
+        temperature_label.config(text="{:.1f}".format(temperature))
         if target_temperature is None:
-            target_label.config(text="--.- °F")
+            target_label.config(text="--.-")
         else:
-            target_label.config(text="{:.1f} °F".format(target_temperature))
+            target_label.config(text="{:.1f}".format(target_temperature))
         stove_label.config(
             text="{}".format("On" if stove_state else "Off"),
             bg="black" if stove_state else "red",
@@ -411,6 +586,7 @@ def __main__():
                 pellletStoveState = TurnPelletStoveOn(gpio, True)
                 update_status(trueTemperature, targetTemp, pellletStoveState)
                 append_json_reading(datetime.datetime.now(), trueTemperature, pellletStoveState)
+                add_hopper_on_time(3)
                 sleep_with_gui(3)
                 timeTurnedOff = datetime.datetime.now()
                 pellletStoveState = TurnPelletStoveOn(gpio, False)
@@ -418,6 +594,8 @@ def __main__():
                 append_json_reading(datetime.datetime.now(), trueTemperature, pellletStoveState)
                 sleep_with_gui(3)
             else:
+                if pellletStoveState:
+                    add_hopper_on_time(60)
                 sleep_with_gui(60)  # wait for 1 minute before next reading
 
         # Stop cleanly on interrupt or report unexpected loop failures.
