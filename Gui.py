@@ -93,67 +93,67 @@ def __main__():
     current_title_label = tk.Label(
         left_content,
         text="Current",
-        font=("Arial", 32),
+        font=("Arial", 27),
         bg="black",
         fg="white",
         padx=20,
-        pady=20,
+        pady=17,
     )
 
     temperature_label = tk.Label(
         left_content,
         text="--.-",
-        font=("Arial", 100),
+        font=("Arial", 85),
         bg="black",
         fg="white",
         padx=20,
-        pady=20,
+        pady=17,
     )
 
     stove_label = tk.Label(
         left_content,
         text="Unknown",
-        font=("Arial", 80),
+        font=("Arial", 68),
         bg="red",
         fg="white",
         padx=20,
-        pady=10,
+        pady=9,
     )
 
     target_title_label = tk.Label(
         left_content,
         text="Target",
-        font=("Arial", 32),
+        font=("Arial", 27),
         bg="black",
         fg="white",
         padx=20,
-        pady=10,
+        pady=9,
     )
 
     target_label = tk.Label(
         left_content,
         text="--.-",
-        font=("Arial", 100),
+        font=("Arial", 85),
         bg="black",
         fg="white",
         padx=20,
-        pady=10,
+        pady=9,
     )
 
     hopper_title_label = tk.Label(
         right_content,
         text="Pellet Hopper Remaining",
-        font=("Arial", 26),
+        font=("Arial", 22),
         bg="black",
         fg="white",
         padx=20,
-        pady=5,
+        pady=4,
     )
 
     hopper_progress = ttk.Progressbar(
         right_content,
         orient="horizontal",
-        length=400,
+        length=340,
         maximum=100,
         mode="determinate",
     )
@@ -161,39 +161,39 @@ def __main__():
     hopper_status_label = tk.Label(
         right_content,
         text="100%",
-        font=("Arial", 32),
+        font=("Arial", 27),
         bg="black",
         fg="white",
         padx=20,
-        pady=5,
+        pady=4,
     )
 
     hopper_reset_button = tk.Button(
         right_content,
         text="Hopper Refilled - Reset",
-        font=("Arial", 24),
+        font=("Arial", 20),
         bg="black",
         fg="white",
         activebackground="black",
         activeforeground="white",
         padx=20,
-        pady=5,
+        pady=4,
     )
 
     clean_title_label = tk.Label(
         right_content,
         text="Time Until Stove Cleaning",
-        font=("Arial", 26),
+        font=("Arial", 22),
         bg="black",
         fg="white",
         padx=20,
-        pady=5,
+        pady=4,
     )
 
     clean_progress = ttk.Progressbar(
         right_content,
         orient="horizontal",
-        length=400,
+        length=340,
         maximum=100,
         mode="determinate",
     )
@@ -201,23 +201,23 @@ def __main__():
     clean_status_label = tk.Label(
         right_content,
         text="100%",
-        font=("Arial", 32),
+        font=("Arial", 27),
         bg="black",
         fg="white",
         padx=20,
-        pady=5,
+        pady=4,
     )
 
     clean_reset_button = tk.Button(
         right_content,
         text="Stove Cleaned - Reset",
-        font=("Arial", 24),
+        font=("Arial", 20),
         bg="black",
         fg="white",
         activebackground="black",
         activeforeground="white",
         padx=20,
-        pady=5,
+        pady=4,
     )
 
     # Right frame: display stove state, elapsed timers, and running control.
@@ -227,87 +227,87 @@ def __main__():
     time_on_title_label = tk.Label(
         timer_titles_frame,
         text="Time since on",
-        font=("Arial", 26),
+        font=("Arial", 22),
         bg="black",
         fg="white",
         padx=20,
-        pady=5,
+        pady=4,
     )
 
     time_on_label = tk.Label(
         timer_values_frame,
         text="--.- hours",
-        font=("Arial", 26),
+        font=("Arial", 22),
         bg="black",
         fg="white",
         padx=20,
-        pady=5,
+        pady=4,
     )
 
     time_off_title_label = tk.Label(
         timer_titles_frame,
         text="Time since off",
-        font=("Arial", 26),
+        font=("Arial", 22),
         bg="black",
         fg="white",
         padx=20,
-        pady=5,
+        pady=4,
     )
 
     time_off_label = tk.Label(
         timer_values_frame,
         text="--.- hours",
-        font=("Arial", 26),
+        font=("Arial", 22),
         bg="black",
         fg="white",
         padx=20,
-        pady=5,
+        pady=4,
     )
 
     running_button = tk.Button(
         right_content,
         text="Running: On",
-        font=("Arial", 48),
+        font=("Arial", 41),
         bg="green",
         fg="black",
         activebackground="black",
         activeforeground="white",
         padx=20,
-        pady=10,
+        pady=9,
     )
 
     close_button = tk.Button(
         left_frame,
         text="Close",
-        font=("Arial", 16),
+        font=("Arial", 14),
         bg="black",
         fg="white",
         activebackground="black",
         activeforeground="white",
         padx=20,
-        pady=5,
+        pady=4,
     )
 
     # Pack the left and right content groups into their frames.
-    current_title_label.pack(pady=10)
-    temperature_label.pack(pady=10)
-    target_title_label.pack(pady=10)
-    target_label.pack(pady=10)
-    stove_label.pack(pady=10)
-    timer_titles_frame.pack(pady=(10, 0))
+    current_title_label.pack(pady=8)
+    temperature_label.pack(pady=8)
+    target_title_label.pack(pady=8)
+    target_label.pack(pady=8)
+    stove_label.pack(pady=8)
+    timer_titles_frame.pack(pady=(8, 0))
     time_on_title_label.pack(side="left", padx=15)
     time_off_title_label.pack(side="left", padx=15)
-    timer_values_frame.pack(pady=(0, 10))
+    timer_values_frame.pack(pady=(0, 8))
     time_on_label.pack(side="left", padx=15)
     time_off_label.pack(side="left", padx=15)
-    hopper_title_label.pack(pady=(10, 5))
-    hopper_progress.pack(pady=5)
-    hopper_status_label.pack(pady=5)
-    hopper_reset_button.pack(pady=5)
-    clean_title_label.pack(pady=(10, 5))
-    clean_progress.pack(pady=5)
-    clean_status_label.pack(pady=5)
-    clean_reset_button.pack(pady=5)
+    hopper_title_label.pack(pady=(8, 4))
+    hopper_progress.pack(pady=4)
+    hopper_status_label.pack(pady=4)
+    hopper_reset_button.pack(pady=4)
+    clean_title_label.pack(pady=(8, 4))
+    clean_progress.pack(pady=4)
+    clean_status_label.pack(pady=4)
+    clean_reset_button.pack(pady=4)
 
     # Toggle thermostat control on/off; pausing also turns the stove off.
     def toggle_running():
@@ -326,7 +326,7 @@ def __main__():
             stove_label.config(text="Off", bg="red", fg="black")
 
     running_button.config(command=toggle_running)
-    running_button.pack(pady=10)
+    running_button.pack(pady=8)
 
     def update_hopper_progress():
         remaining_fraction = 1.0 - (hopper_on_seconds / hopper_capacity_seconds)
@@ -414,7 +414,7 @@ def __main__():
             pass
 
     close_button.config(command=on_close)
-    close_button.grid(row=1, column=0, pady=(5, 20))
+    close_button.grid(row=1, column=0, pady=(4, 17))
     root.bind("<Escape>", lambda event: on_close())
 
     # Process pending Tkinter events and refresh elapsed-time labels.
