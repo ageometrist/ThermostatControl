@@ -97,7 +97,7 @@ def __main__():
         bg="black",
         fg="white",
         padx=20,
-        pady=17,
+        pady=5,
     )
 
     temperature_label = tk.Label(
@@ -107,7 +107,7 @@ def __main__():
         bg="black",
         fg="white",
         padx=20,
-        pady=17,
+        pady=3,
     )
 
     stove_label = tk.Label(
@@ -117,7 +117,7 @@ def __main__():
         bg="red",
         fg="white",
         padx=20,
-        pady=9,
+        pady=3,
     )
 
     target_title_label = tk.Label(
@@ -127,7 +127,7 @@ def __main__():
         bg="black",
         fg="white",
         padx=20,
-        pady=9,
+        pady=3,
     )
 
     target_label = tk.Label(
@@ -137,7 +137,7 @@ def __main__():
         bg="black",
         fg="white",
         padx=20,
-        pady=9,
+        pady=3,
     )
 
     hopper_title_label = tk.Label(
@@ -289,11 +289,11 @@ def __main__():
     )
 
     # Pack the left and right content groups into their frames.
-    current_title_label.pack(pady=8)
-    temperature_label.pack(pady=8)
-    target_title_label.pack(pady=8)
-    target_label.pack(pady=8)
-    stove_label.pack(pady=8)
+    current_title_label.pack(pady=2)
+    temperature_label.pack(pady=2)
+    target_title_label.pack(pady=2)
+    target_label.pack(pady=2)
+    stove_label.pack(pady=2)
     timer_titles_frame.pack(pady=(8, 0))
     time_on_title_label.pack(side="left", padx=15)
     time_off_title_label.pack(side="left", padx=15)
